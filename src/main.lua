@@ -20,6 +20,8 @@ local PLAIN = { key = true, ["the map is stopped"] = true, ["left the field"] = 
 local open                          -- { opening = seconds since F7, until the camera is there }, then { player, pawn, home = where the hero stands, at, yaw, pitch, speed, trace, help = whether the list of controls is on, pad = whether a gamepad was used last }
 local errors, rest = 0, 0           -- unexpected failures, and seconds until the next try after one
 local started, ready = false, false
+local asked                         -- chosen in the radial menu: { pad = with a gamepad }, or nil
+local typed = 0                     -- seconds in which on_press still means the key itself, which is read here
 
 local function close(why, gone)
     local was = open
@@ -94,21 +96,25 @@ local function step(player, seconds)
         started = true
         scene.recover(player, pawn)
     end
+    local key, round = input.toggled(player, settings.key), asked
+    asked, typed = nil, key and 0.3 or math.max(0, typed - seconds)
     if not ready then ready = true; notice.prepare() end        -- right after loading, and not when the free camera starts
     local held = input.held(player, seconds, open)
     if open then
         if player ~= open.player then close("other controls"); return end
         if open.opening then finish_opening(player, seconds)
-        elseif not input.uses(settings.key) and input.toggled(player, settings.key) or held or input.backed(player) then close("key") else fly(player, seconds) end
+        elseif not input.uses(settings.key) and key or held or input.backed(player) then close("key") else fly(player, seconds) end
         return
     end
     if rest > 0 then rest = rest - seconds; return end
     controls.hide()                 -- nothing to do unless some of it could not be taken off
     if scene.check(seconds) then return end
-    if input.toggled(player, settings.key) or held then
-        if errors < 3 then begin(player, held) else refuse("off after errors") end
+    if key or held or round then
+        if errors < 3 then begin(player, held or round ~= nil and round.pad) else refuse("off after errors") end
     end
 end
+
+function settings.on_press(pad) if typed <= 0 and not open then asked = { pad = pad } end end
 
 infinifusion.tick.on(function(frame)
     notice.tick(frame.seconds)

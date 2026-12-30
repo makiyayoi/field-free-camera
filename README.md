@@ -47,7 +47,7 @@ Press F8 or hold D-pad Right to open Yayoi MCM and select **Field Free Camera**.
 
 | Setting | What it does |
 |---|---|
-| Start / End Key | The key that starts and ends it, F7 at first |
+| Start / End Key | The key that starts and ends it, F7 at first. From Yayoi MCM 1.1.0 on, you can also put **Free Camera** into its radial menu |
 | Camera Speed | 20 to 300% |
 | Maximum Distance | How far the camera can go from you, 5 to 100 m. Far away, the land and enemies may look rough or be missing |
 | Stop Enemies and Moon | On at first. If it is off, an enemy that reaches you starts a battle and ends the free camera |

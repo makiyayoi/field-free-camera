@@ -63,7 +63,7 @@ function send(c,m) touch("send") assert(type(c)=="string" and c~="" and m~=nil) 
 function tell(m,c) QUEUE[#QUEUE+1]={c or CHANNEL,copy(m)} end
 local function deliver() local q=QUEUE QUEUE={} for _,x in ipairs(q) do MESSAGE({arguments=x}) end end
 MOTIONS={event="actions",from="other",lines={{text="Change Motion",keys={{action="previous",key="Z",pad="Gamepad_LeftShoulder"},{action="next",key="X",pad="Gamepad_RightShoulder"}}},{text="Play Again",keys={{action="again",key="R",pad="Gamepad_FaceButton_Bottom"}}}}}
-SET={} MENU={send=send,message={on=function(_,f) MESSAGE=f end},open_screen=on,pressed=on,adjusted=on,changed={on=function(_,f) CHANGED=f end},register=function(id,t) assert(id=="makiyayoi.field-free-camera") REG=t
+SET={} MENU={send=send,message={on=function(_,f) MESSAGE=f end},open_screen=on,pressed={on=function(_,f) PRESSED=f end},adjusted=on,changed={on=function(_,f) CHANGED=f end},register=function(id,t) assert(id=="makiyayoi.field-free-camera") REG=t
  local v={} for _,i in ipairs(t.items) do v[i.name]=i.default if SET[i.name]~=nil then v[i.name]=SET[i.name] end end return v end}
 function set(k,v) SET[k]=v CHANGED({arguments={"makiyayoi.field-free-camera",k,v}}) end
 infinifusion={mod=function(id) assert(id=="makiyayoi.yayoi-mcm") return MENU end,log=function(t) LOG[#LOG+1]=tostring(t) end,tick={on=function(f) tick_list=tick_list or {} tick_list[#tick_list+1]=f TICK=function(e) for _,g in ipairs(tick_list) do g(e) end end end},save={loaded={on=function(f) LOADED=f end}}}
@@ -348,6 +348,13 @@ ok("When a battle begins it lets go, and does nothing after the battle", L, "s==
 L = world()
 L.execute("f7() frames(5) LOADED({start='load'}) CAM=nil KEEP=false VIEW='new' PAWN='new' PAUSED=false frames(200)")
 ok("Loading ends it, and the new map is left alone", L, "normal() and STARTS==0")
+L = world()
+L.execute("function chosen() PRESSED{arguments={'makiyayoi.field-free-camera','key',true}} end chosen() frame() frames(10)")
+ok("Chosen in the radial menu it starts", L, "CAM~=nil")
+L.execute("f7() frames(20) a=CAM==nil f7() chosen() frames(20)")
+ok("The key, which the menu tells too, starts it only once", L, "a and CAM~=nil")
+L.execute("f7() chosen() frames(60)")
+ok("And ends it only once", L, "normal()")
 L = world()
 L.execute("f7() frames(5) STUCK=2 f7() frames(600)")
 ok("Enemies that do not move again are started again", L, "normal() and STARTS==3")

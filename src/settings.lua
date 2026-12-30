@@ -1,10 +1,12 @@
 -- The settings on the screen of yayoi-mcm. The defaults are how the free camera moved before there were settings.
 -- Item names are in English only, descriptions (help) in 5 languages, up to 2 lines of 72 narrow characters.
-return require("mcm").register {
+-- on_press is set in main.lua: the key was pressed, or chosen in the radial menu of Yayoi MCM 1.1.0.
+local settings
+settings = require("mcm").register {
     id = "makiyayoi.field-free-camera",
     title = "Field Free Camera", version = "{VERSION}", author = "makiyayoi",
     items = {
-        { name = "key", type = "key", default = "F7", title = "Start / End Key",
+        { name = "key", type = "key", default = "F7", title = "Start / End Key", radial = "Free Camera",
           help = { ja = "フィールドで押すとフリーカメラが始まり、もう一度押すか Esc で元に戻る\nW や Tab など、フリーカメラで使うキーにすると、戻るのは Esc だけになる",
                    en = "Press on the field to start the free camera, again (or Esc) to return\nA key the free camera uses itself, such as W or Tab, only starts it",
                    ko = "필드에서 누르면 프리 카메라가 시작되고, 다시 누르거나 Esc로 돌아옵니다\nW나 Tab처럼 프리 카메라에서 쓰는 키로 하면 Esc로만 돌아옵니다",
@@ -29,4 +31,6 @@ return require("mcm").register {
                    ["zh-Hans"] = "关闭后，自由镜头期间敌人仍会行动，月相也会推进\n被敌人碰到会进入战斗，自由镜头随之结束",
                    ["zh-Hant"] = "關閉後，自由鏡頭期間敵人仍會行動，月相也會推進\n被敵人碰到會進入戰鬥，自由鏡頭隨之結束" } },
     },
+    on_press = function(name, pad) if name == "key" and settings.on_press then settings.on_press(pad) end end,
 }
+return settings

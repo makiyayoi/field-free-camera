@@ -106,7 +106,8 @@ function input.read(player, seconds)
     local x, y = call(player, "GetInputMouseDelta")
     x, y = tonumber(x) or 0, tonumber(y) or 0
     out.yaw = (axis(player, down(player, "L"), down(player, "J")) + stick(player, "Gamepad_RightX")) * turn + x * 2
-    out.pitch = (axis(player, down(player, "I"), down(player, "K")) + stick(player, "Gamepad_RightY")) * turn + y * 2
+    -- the height of the right stick counts down in this game, that of the left one up
+    out.pitch = (axis(player, down(player, "I"), down(player, "K")) - stick(player, "Gamepad_RightY")) * turn + y * 2
     return out
 end
 

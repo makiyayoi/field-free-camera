@@ -39,9 +39,18 @@ Stand on the ground on the field, then:
 | Up / down | E / Q | D-pad up / down |
 | Look | Mouse or I J K L | Right stick |
 | Fast / slow | Right click / Left Shift | RT / LT |
-| Show or hide the hero | Space | View (the small button left of the middle) |
-| Show or hide the controls | Tab | Y |
+| Hide more (see below) | Tab | Y |
 | End | F7 or Esc | B, or hold the right stick down |
+
+Each press of Tab or Y goes one step further:
+
+1. Everything is shown
+2. The list of controls is hidden
+3. The hero and the demon navigator are hidden too
+4. Only the hero is hidden
+5. Only the demon navigator is hidden
+
+Then it starts again. In steps 3 to 5 the list of controls stays hidden. Without a navigator, steps 4 and 5 are left out.
 
 ### Settings
 
@@ -75,7 +84,7 @@ Close the game and delete the `field-free-camera` folder from `Project\Content\P
 ## Good to know
 
 - The camera stops at walls and at the ground
-- Hiding the hero also hides the demon navigator, whichever demon that is. Demons that follow you with Demon Followers stay. Everyone is back when the free camera ends
+- Demons that follow you with Demon Followers are never hidden. When the free camera ends, everyone is back
 - It won't start during talks, menus, battles and events
 
 ## For mod authors

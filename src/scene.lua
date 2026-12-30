@@ -176,18 +176,15 @@ end
 -- The hero and the demon navigator, whichever demon that is. Those that follow with Demon Followers stay.
 local function people(pawn)
     local ok, navigator = pcall(function() return (call(map(), "BPI_GetNaviDevilPawn")) end)
-    return { pawn, ok and navigator or nil }
+    return { hero = pawn, navigator = ok and navigator or nil }
 end
+function scene.has_navigator(pawn) return people(pawn).navigator ~= nil end
 
--- Hides or shows them. Also called again and again while it is open: for parts that came up since, and what did not work at once.
-function scene.show_people(yes, pawn)
-    local ok, why = pcall(function()
-        if yes then
-            if not figures.any() then return end
-            figures.show()
-        elseif not figures.hide(people(pawn)) then return end
-        mark:replace(marking())
-    end)
+-- Hides those in wanted ({ hero = true, navigator = true }) and shows the others. Also called again and again while it is open:
+-- for parts that came up since, and what did not work at once.
+function scene.hide_people(pawn, wanted)
+    if not next(wanted) and not figures.any() then return end
+    local ok, why = pcall(function() if figures.hide(people(pawn), wanted) then mark:replace(marking()) end end)
     if not ok and not told then told = true; log("hero and navigator: " .. tostring(why)) end
 end
 scene.keep_people = figures.keep

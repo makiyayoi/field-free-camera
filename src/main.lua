@@ -1,7 +1,6 @@
 -- Field Free Camera {VERSION}
 -- F7 (or the key in the settings), or the right stick held down, on the field: the camera leaves the hero and flies freely.
--- The same again, or Esc or B: back. Tab or Y: the list of controls on the screen, on or off.
--- Space or View: the hero and the demon navigator, hidden or shown.
+-- The same again, or Esc or B: back. Tab or Y: the next of the steps in STEPS, which hide the list of controls, the hero and the navigator.
 local actions = require "actions"
 local controls = require "controls"
 local flight = require "flight"
@@ -18,7 +17,11 @@ local LOWEST, HIGHEST = -60, 70                 -- degrees, as in the Demon Haun
 -- Ends that need no words, because the game itself shows what happens. A battle first stops the map, and cannot be told from a scene yet.
 local PLAIN = { key = true, ["the map is stopped"] = true, ["left the field"] = true, ["an event runs"] = true, ["the game shows something else"] = true }
 
-local open                          -- { opening = seconds since F7, until the camera is there }, then { player, pawn, home = where the hero stands, at, yaw, pitch, speed, trace, help = whether the list of controls is on, alone = whether the hero and the navigator are hidden, pad = whether a gamepad was used last }
+-- What Tab or Y goes through, and then from the start again. The last two only make a difference with a navigator, and are left out without one.
+local STEPS = { { help = true, hide = {} }, { hide = {} }, { hide = { hero = true, navigator = true } }, { hide = { hero = true } }, { hide = { navigator = true } } }
+local WITHOUT_NAVIGATOR = 3
+
+local open                          -- { opening = seconds since F7, until the camera is there }, then { player, pawn, home = where the hero stands, at, yaw, pitch, speed, trace, step = which of STEPS, pad = whether a gamepad was used last }
 local errors, rest = 0, 0           -- unexpected failures, and seconds until the next try after one
 local started, ready = false, false
 local asked                         -- chosen in the radial menu: { pad = with a gamepad }, or nil
@@ -44,7 +47,7 @@ local function begin(player, pad)
     if not pawn then refuse("no hero"); return end
     local why = scene.busy(player, pawn)
     if why then refuse(why); return end
-    open = { player = player, pawn = pawn, speed = { X = 0, Y = 0, Z = 0 }, opening = 0, sweep = 0, help = true, pad = pad }     -- first, so that an error below is taken back too
+    open = { player = player, pawn = pawn, speed = { X = 0, Y = 0, Z = 0 }, opening = 0, sweep = 0, step = 1, pad = pad }     -- first, so that an error below is taken back too
     scene.prepare()
 end
 
@@ -71,17 +74,20 @@ local function fly(player, seconds)
     if why then close(why); return end
     scene.stop_controls(player)             -- again if the game gave them back
     open.sweep = open.sweep + seconds
-    if input.hid(player) then open.alone = not open.alone; scene.show_people(not open.alone, open.pawn) end
+    if input.stepped(player) then
+        open.step = open.step % #STEPS + 1
+        if open.step > WITHOUT_NAVIGATOR and not scene.has_navigator(open.pawn) then open.step = 1 end
+        scene.hide_people(open.pawn, STEPS[open.step].hide)
+    end
     if open.sweep >= 0.25 then              -- windows and parts that came up since
         open.sweep = 0
         pcall(scene.hide_hud)
-        scene.show_people(not open.alone, open.pawn)
+        scene.hide_people(open.pawn, STEPS[open.step].hide)
     end
-    if open.alone then scene.keep_people() end
-    if input.helped(player) then open.help = not open.help end
+    scene.keep_people()
     local used = input.device(player)
     if used then open.pad = used == "pad" end
-    if open.help then controls.show(player, open.pad, settings.key); controls.say(actions.text()) else controls.hide() end
+    if STEPS[open.step].help then controls.show(player, open.pad, settings.key); controls.say(actions.text()) else controls.hide() end
     actions.read(player)
     local want = input.read(player, seconds)
     open.yaw = (open.yaw + want.yaw + 180) % 360 - 180

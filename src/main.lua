@@ -1,6 +1,7 @@
 -- Field Free Camera {VERSION}
 -- F7 (or the key in the settings), or the right stick held down, on the field: the camera leaves the hero and flies freely.
 -- The same again, or Esc or B: back. Tab or Y: the list of controls on the screen, on or off.
+-- Space or View: the hero and the demon navigator, hidden or shown.
 local actions = require "actions"
 local controls = require "controls"
 local flight = require "flight"
@@ -17,7 +18,7 @@ local LOWEST, HIGHEST = -60, 70                 -- degrees, as in the Demon Haun
 -- Ends that need no words, because the game itself shows what happens. A battle first stops the map, and cannot be told from a scene yet.
 local PLAIN = { key = true, ["the map is stopped"] = true, ["left the field"] = true, ["an event runs"] = true, ["the game shows something else"] = true }
 
-local open                          -- { opening = seconds since F7, until the camera is there }, then { player, pawn, home = where the hero stands, at, yaw, pitch, speed, trace, help = whether the list of controls is on, pad = whether a gamepad was used last }
+local open                          -- { opening = seconds since F7, until the camera is there }, then { player, pawn, home = where the hero stands, at, yaw, pitch, speed, trace, help = whether the list of controls is on, alone = whether the hero and the navigator are hidden, pad = whether a gamepad was used last }
 local errors, rest = 0, 0           -- unexpected failures, and seconds until the next try after one
 local started, ready = false, false
 local asked                         -- chosen in the radial menu: { pad = with a gamepad }, or nil
@@ -70,7 +71,13 @@ local function fly(player, seconds)
     if why then close(why); return end
     scene.stop_controls(player)             -- again if the game gave them back
     open.sweep = open.sweep + seconds
-    if open.sweep >= 0.25 then open.sweep = 0; pcall(scene.hide_hud) end       -- windows that came up since
+    if input.hid(player) then open.alone = not open.alone; scene.show_people(not open.alone, open.pawn) end
+    if open.sweep >= 0.25 then              -- windows and parts that came up since
+        open.sweep = 0
+        pcall(scene.hide_hud)
+        scene.show_people(not open.alone, open.pawn)
+    end
+    if open.alone then scene.keep_people() end
     if input.helped(player) then open.help = not open.help end
     local used = input.device(player)
     if used then open.pad = used == "pad" end

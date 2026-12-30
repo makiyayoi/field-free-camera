@@ -14,18 +14,18 @@ local LEFT, BOTTOM, WIDTH, MARGIN, STEP, ACTION, SIZE = 24, 24, 364, 14, 22, 204
 -- { key, action }, in English in every language like the key hints of yayoi-mcm. No characters that the font of the English version lacks.
 -- Both lists are equally long.
 local KEYBOARD = { { "W A S D", "Move" }, { "E / Q", "Up / Down" }, { "Mouse", "Look" }, { "Right Click", "Fast" }, { "Left Shift", "Slow" },
-                   { "Tab", "Show / Hide Help" }, { "{end}", "End" } }
+                   { "Space", "Show / Hide Hero" }, { "Tab", "Show / Hide Help" }, { "{end}", "End" } }
 local PAD = { { "Left Stick", "Move" }, { "D-pad Up / Down", "Up / Down" }, { "Right Stick", "Look" }, { "{rt}", "Fast" }, { "{lt}", "Slow" },
-              { "{y}", "Show / Hide Help" }, { "{b} / Hold Right Stick", "End" } }
+              { "{view}", "Show / Hide Hero" }, { "{y}", "Show / Hide Help" }, { "{b} / Hold Right Stick", "End" } }
 
--- What the buttons are called. y is the top one, b the right one.
-local function named(y, b, rt, lt, a, x, lb, rb, ls)
-    return { y = y, b = b, rt = rt, lt = lt, Gamepad_FaceButton_Bottom = a, Gamepad_FaceButton_Left = x, Gamepad_LeftShoulder = lb,
+-- What the buttons are called. y is the top one, b the right one, view the small one left of the middle.
+local function named(y, b, rt, lt, a, x, lb, rb, ls, view)
+    return { view = view, y = y, b = b, rt = rt, lt = lt, Gamepad_FaceButton_Bottom = a, Gamepad_FaceButton_Left = x, Gamepad_LeftShoulder = lb,
              Gamepad_RightShoulder = rb, Gamepad_LeftThumbstick = ls }
 end
-local XBOX = named("Y", "B", "RT", "LT", "A", "X", "LB", "RB", "LS")
-local PLAYSTATION = named("Triangle", "Circle", "R2", "L2", "Cross", "Square", "L1", "R1", "L3")
-local BUTTONS = { E_GAMEPAD_PS4 = PLAYSTATION, E_GAMEPAD_PS5 = PLAYSTATION, E_GAMEPAD_SWITCH = named("X", "A", "ZR", "ZL", "B", "Y", "L", "R", "LS") }
+local XBOX = named("Y", "B", "RT", "LT", "A", "X", "LB", "RB", "LS", "View")
+local PLAYSTATION = named("Triangle", "Circle", "R2", "L2", "Cross", "Square", "L1", "R1", "L3", "Share / Create")
+local BUTTONS = { E_GAMEPAD_PS4 = PLAYSTATION, E_GAMEPAD_PS5 = PLAYSTATION, E_GAMEPAD_SWITCH = named("X", "A", "ZR", "ZL", "B", "Y", "L", "R", "LS", "-") }
 
 local widgets = {}                  -- { [name] = widget }
 local shown                         -- what is on the screen: "pad" or "keyboard", with the start key and the number of the lines of other mods. nil if nothing

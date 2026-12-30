@@ -8,6 +8,7 @@ This is a fan-made mod and has nothing to do with the makers of the game.
 
 - Works with keyboard and mouse or a gamepad
 - The HUD is hidden while you use it. You can hide the list of controls too
+- You can hide the hero and the demon navigator too, for pictures of the land or your demons
 - Enemies and the moon stop while you use it (you can turn this off)
 - Settings for the key, the speed and the maximum distance
 - With the mod [Demon Followers](https://github.com/makiyayoi/demon-followers) (optional), your demons stay in view and you can play their motions
@@ -38,6 +39,7 @@ Stand on the ground on the field, then:
 | Up / down | E / Q | D-pad up / down |
 | Look | Mouse or I J K L | Right stick |
 | Fast / slow | Right click / Left Shift | RT / LT |
+| Show or hide the hero | Space | View (the small button left of the middle) |
 | Show or hide the controls | Tab | Y |
 | End | F7 or Esc | B, or hold the right stick down |
 
@@ -73,6 +75,7 @@ Close the game and delete the `field-free-camera` folder from `Project\Content\P
 ## Good to know
 
 - The camera stops at walls and at the ground
+- Hiding the hero also hides the demon navigator, whichever demon that is. Demons that follow you with Demon Followers stay. Everyone is back when the free camera ends
 - It won't start during talks, menus, battles and events
 
 ## For mod authors

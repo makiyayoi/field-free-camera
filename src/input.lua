@@ -13,7 +13,7 @@ local function limit(v) return math.max(-1, math.min(1, v)) end
 
 -- The keys that do something else while the free camera is open. As the start key, one of them only starts it; Esc ends it then.
 -- Others that are used here (the arrows, Shift, Esc) cannot be chosen in yayoi-mcm.
-local OWN = { W = true, A = true, S = true, D = true, E = true, Q = true, I = true, J = true, K = true, L = true, Tab = true }
+local OWN = { W = true, A = true, S = true, D = true, E = true, Q = true, I = true, J = true, K = true, L = true, Tab = true, SpaceBar = true }
 local claimed, keyboard, pads = {}, {}, {}       -- the buttons of other mods (actions.lua): { [key] = true }, and as lists
 function input.uses(key) return OWN[key] == true or claimed[key] == true end
 
@@ -51,6 +51,11 @@ function input.helped(player)
     return call(player, "WasInputKeyJustPressed", "Tab") or call(player, "WasInputKeyJustPressed", "Gamepad_FaceButton_Top")
 end
 
+-- Whether the hero and the navigator are hidden or shown.
+function input.hid(player)
+    return call(player, "WasInputKeyJustPressed", "SpaceBar") or call(player, "WasInputKeyJustPressed", "Gamepad_Special_Left")
+end
+
 -- key: from the settings, "" for none
 function input.toggled(player, key) return key ~= "" and call(player, "WasInputKeyJustPressed", key) end
 
@@ -83,9 +88,9 @@ function input.forget_back() back = nil end
 
 -- "pad" or "keyboard" if one of them is used in this frame, otherwise nil. Small movements of a stick or the mouse do not count.
 local PAD = { "Gamepad_DPad_Up", "Gamepad_DPad_Down", "Gamepad_DPad_Left", "Gamepad_DPad_Right", "Gamepad_RightTrigger", "Gamepad_LeftTrigger",
-              "Gamepad_RightThumbstick", "Gamepad_FaceButton_Top" }
+              "Gamepad_RightThumbstick", "Gamepad_FaceButton_Top", "Gamepad_Special_Left" }
 local STICKS = { "Gamepad_LeftX", "Gamepad_LeftY", "Gamepad_RightX", "Gamepad_RightY" }
-local KEYBOARD = { "W", "A", "S", "D", "E", "Q", "I", "J", "K", "L", "Up", "Down", "Left", "Right", "LeftShift", "RightMouseButton", "Tab" }
+local KEYBOARD = { "W", "A", "S", "D", "E", "Q", "I", "J", "K", "L", "Up", "Down", "Left", "Right", "LeftShift", "RightMouseButton", "Tab", "SpaceBar" }
 function input.device(player)
     if down(player, table.unpack(PAD)) or down(player, table.unpack(pads)) then return "pad" end
     for _, name in ipairs(STICKS) do if math.abs(stick(player, name)) > 0.3 then return "pad" end end

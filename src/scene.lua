@@ -1,5 +1,6 @@
 -- Everything of the game that the free camera changes, and how each part is put back.
 -- Each part remembers by itself whether it was changed. restore() tries every part, also when another one fails.
+local figures = require "figures"
 local call, get = unreal.object.call, unreal.object.get
 local world = unreal.gameplay_statics
 local log = infinifusion.log
@@ -15,6 +16,7 @@ local stopped                       -- whose controls are stopped
 local REASON = "MapGimmick"         -- why, for the game. It keeps each reason apart, so taking this one back leaves those of a scene or a battle alone
 local hud = {}                      -- the windows on the screen that were made invisible: { window =, before = how solid it was, root = its outermost container, was = visibility of that }
 local parts                         -- what is inside the window of the map: hidden one by one, because the list of controls is in there too
+local told = false                  -- whether the log already says that somebody could not be hidden
 local left                          -- what is still to do or to check after restoring
 
 local function try(what, ...)
@@ -157,14 +159,38 @@ function scene.stop_controls(player)
     call(player, "SetProjectIgnoreAllInput", true, REASON)
 end
 
+-- The mark also says what is hidden of the hero and the navigator, for a reload of the mod (F6).
+local function marking()
+    return { object = camera, persistent = true, restore = false, set = { Tags = { TAG, table.unpack(figures.names()) } } }
+end
+
 -- Makes the camera, and marks it. The mark takes a moment to arrive. Demon Followers looks for it to keep its demons visible.
 function scene.prepare()
     local place = { Translation = call(manager(), "GetCameraLocation"), Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Scale3D = { X = 1, Y = 1, Z = 1 } }
     camera = world.BeginDeferredActorSpawnFromClass("/Script/Engine.CameraActor", place, "AlwaysSpawn", nil)
     if not camera then error("no camera") end
     world.FinishSpawningActor(camera, place)
-    mark = unreal.object { object = camera, persistent = true, restore = false, set = { Tags = { TAG } } }
+    mark = unreal.object(marking())
 end
+
+-- The hero and the demon navigator, whichever demon that is. Those that follow with Demon Followers stay.
+local function people(pawn)
+    local ok, navigator = pcall(function() return (call(map(), "BPI_GetNaviDevilPawn")) end)
+    return { pawn, ok and navigator or nil }
+end
+
+-- Hides or shows them. Also called again and again while it is open: for parts that came up since, and what did not work at once.
+function scene.show_people(yes, pawn)
+    local ok, why = pcall(function()
+        if yes then
+            if not figures.any() then return end
+            figures.show()
+        elseif not figures.hide(people(pawn)) then return end
+        mark:replace(marking())
+    end)
+    if not ok and not told then told = true; log("hero and navigator: " .. tostring(why)) end
+end
+scene.keep_people = figures.keep
 
 function scene.marked()
     local ok, yes = pcall(call, camera, "ActorHasTag", TAG)
@@ -176,7 +202,7 @@ end
 function scene.begin(player, pawn, stop)
     local at, look, fov = call(manager(), "GetCameraLocation"), call(manager(), "GetCameraRotation"), call(manager(), "GetFOVAngle")
     local size = rows()
-    parts = nil
+    parts, told = nil, false
     buttons = { size = size }
     scene.stop_controls(player)
     buttons.mark = unreal.object { object = SETTINGS, set = { [TABLE] = {} } }      -- saving, the map and others look here by themselves
@@ -279,6 +305,7 @@ function scene.restore(player, pawn, gone)
         end)
     end
     if #windows_before > 0 then undo("HUD", function() show_hud(windows_before) end) end
+    if figures.any() then undo("hero and navigator", figures.show) end
     if tag then undo("mark", function() tag:remove() end) end
     if had.cursor then undo("cursor", function() smtvv.show_mouse_cursor.PopShowMouseCursor(CURSOR) end) end
     if empty then undo("buttons", function() empty:remove() end) end
@@ -351,6 +378,7 @@ function scene.recover(player, pawn)
             if solid > 0 and solid <= LIMIT then hud[#hud + 1] = { window = window, before = solid / FAINT, root = root_of(window), was = "SelfHitTestInvisible" } end
         end
     end)
+    try("hero and navigator", function() figures.recover(get(old[1], "Tags") or {}, people(pawn)) end)
     scene.restore(player, pawn, false)
     for i = 2, #old do try("camera", call, old[i], "K2_DestroyActor") end
     if rows() == 0 then reload_buttons("the table was empty") end

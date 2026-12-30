@@ -55,6 +55,14 @@ UI=true function C.BPI_HideMapUI(o) assert(o=="map ui") UI=false end function C.
 function roots(a) return seen("kid:Text")==a and seen("kid:SsPlayerPosition")==a and seen("kid:WB_Minimap")==a and seen("WB_MoonAge_C_1")==a and seen("WB_BtnHelp2_C_1")==a and seen("WB_Closed_C_1")=="Visible" and seen("WB_ScreenFade_C_1")=="Visible" end
 function hud(a,b) return near(WIN["kid:Text"],a/2) and near(WIN["kid:SsPlayerPosition"],a) and near(WIN["kid:WB_Minimap"],a) and clean() and near(WIN.WB_MoonAge_C_1,a) and near(WIN.WB_BtnHelp2_C_1,b) and WIN.WB_Closed_C_1==0 and WIN.WB_ScreenFade_C_1==1 end
 function C.K2_DestroyActor(o) assert(CAM and o==CAM.id) if VIEW==o then VIEW=PAWN end CAM=nil end
+-- what can be seen of the hero, the navigator and the others. OFF: the parts that are hidden by their own switch
+PARTS={pawn={"pawn.Mesh","pawn.Capsule","pawn.Light"},sword={"sword.Blade"},navi={"navi.Mesh"},follower={"follower.Mesh"}} OFF={["pawn.Capsule"]=true} NAVI="navi" HANGS={pawn={"sword"},sword={"pawn"}}
+function C.BPI_GetNaviDevilPawn(o) assert(o=="common") return NAVI end
+function C.GetAttachedActors(o,v) assert(v==true) return HANGS[o] or {} end
+function C.K2_GetComponentsByClass(o,c) local out={} for _,p in ipairs(PARTS[o] or {}) do if (p:find("Light")~=nil)==(c:find("LightComponentBase")~=nil) then out[#out+1]=p end end return out end
+function C.SetHiddenInGame(o,v,all) assert(o:find("%.") and all==false) if GONE and o:find(GONE) then error("no such part") end OFF[o]=v or nil end
+function off() local out={} for p in pairs(OFF) do out[#out+1]=p end table.sort(out) return table.concat(out," ") end
+ALONE="navi.Mesh pawn.Capsule pawn.Light pawn.Mesh sword.Blade"
 local on={on=function() end}
 -- messages through yayoi-mcm arrive in the next frame. SENT: those of the free camera, tell(): one of another mod
 QUEUE={} SENT={} local CHANNEL="makiyayoi.field-free-camera"
@@ -74,17 +82,17 @@ smtvv={common={GetMapCommon=function() touch("GetMapCommon") return "common" end
 unreal={gameplay_statics={GetPlayerController=function() return PLAYER end,GetPlayerCameraManager=function() touch("manager") return "manager" end,
   IsGamePaused=function() touch("IsGamePaused") return ENGINE end,GetAllActorsWithTag=function() return CAM and CAM.tag and {CAM.id} or {} end,
   BeginDeferredActorSpawnFromClass=function(c,p) touch("spawn") assert(c=="/Script/Engine.CameraActor") N=N+1 CAM={id="camera"..N,age=0,at=V(p.Translation)} return CAM.id end,FinishSpawningActor=function() touch("finish") end},
- system={IsValid=function(o) touch("IsValid") return o=="font" and not FONT_GONE end,SphereTraceSingle=function(a,b,r) touch("trace") if not WALL then return false,nil end      -- a wall: X = WALL, reached from the smaller side
+ system={GetPathName=function(o) touch("GetPathName") return "/Game/M.M:PersistentLevel."..o end,IsValid=function(o) touch("IsValid") return o=="font" and not FONT_GONE end,SphereTraceSingle=function(a,b,r) touch("trace") if not WALL then return false,nil end      -- a wall: X = WALL, reached from the smaller side
   if a.X>WALL-r then return true,{Location=V(a),Normal={X=-1,Y=0,Z=0},bStartPenetrating=true,PenetrationDepth=a.X-(WALL-r)} end
   if b.X<=WALL-r then return false,nil end
   local t=(WALL-r-a.X)/(b.X-a.X) return true,{Location={X=WALL-r,Y=a.Y+(b.Y-a.Y)*t,Z=a.Z+(b.Z-a.Z)*t},Normal={X=-1,Y=0,Z=0},bStartPenetrating=false} end}}
 unreal.object=setmetatable({call=function(o,n,...) assert(o,"no object for "..n) touch(n) return assert(C[n],"no function "..n)(o,...) end,
- get=function(o,p) touch("get "..p) if p=="ActionMappings" then local t={} for i=1,TABLE do t[i]={} end return t end if p=="bConstrainAspectRatio" then return true end
+ get=function(o,p) touch("get "..p) if p=="bHiddenInGame" then return OFF[o]==true end if p=="Tags" then return CAM.names end if p=="ActionMappings" then local t={} for i=1,TABLE do t[i]={} end return t end if p=="bConstrainAspectRatio" then return true end
   if p=="Text" then return TEXT end if p=="Font.FontObject" then return "font" end if p=="Font.TypefaceFontName" then return "Bold" end
   if p=="WidgetTree" and named_ok(o) then assert(WIN[o]) return o..":tree" end if p=="RootWidget" then return (o:gsub(":tree$",":root")) end
   if not (HAS[p] and o:find(HAS[p])) then error(o..", "..p..": there is no "..p) end return o..":"..p end,     -- as the game says it
  find=function() touch("find") FINDS=(FINDS or 0)+1 return {"text"} end},
- {__call=function(_,d) if d.set.Tags then touch("tag") if CAM then CAM.tag=true end return {remove=function() end} end
+ {__call=function(_,d) if d.set.Tags then touch("tag") if CAM then CAM.tag=true end return {remove=function() end,replace=function(_,d) touch("tag again") assert(d.set.Tags[1]=="FieldFreeCamera" and d.persistent and d.restore==false) CAM.names=d.set.Tags end} end
   touch("empty") TABLE=0 return {remove=function() touch("give back") HOLD=2 end} end})
 unreal.widget=setmetatable({GetAllWidgetsOfClass=function(c,top) touch("windows") assert(c=="/Script/UMG.UserWidget" and top==true) local o={} for n in pairs(WIN) do if not n:find("^kid:") then o[#o+1]=n end end return o end},
  {__call=function(_,d) touch("widget")
@@ -101,7 +109,7 @@ function frame(s) if HOLD>0 then HOLD=HOLD-1 if HOLD==0 and not LOST then TABLE=
 function frames(n) for _=1,n do frame() end end
 function f7() local new=CAM==nil JUST={F7=true} frame() if new and CAM then for _=1,10 do if VIEW==PAWN and CAM then frame() end end end end    -- until it is open
 function has(t) for _,l in ipairs(LOG) do if l:find(t,1,true) then return true end end return false end
-function normal() return VIEW==PAWN and CAM==nil and not PAUSED and TABLE==40 and CURSOR==0 and not KEEP and not STOP and hud(1,0.8) and roots("Visible") and UI and help()==0 end
+function normal() return VIEW==PAWN and CAM==nil and not PAUSED and TABLE==40 and CURSOR==0 and not KEEP and not STOP and hud(1,0.8) and roots("Visible") and UI and help()==0 and off()=="pawn.Capsule" end
 function flying() return CAM~=nil and VIEW==CAM.id and PAUSED and TABLE==0 and CURSOR==1 and KEEP and STOP and hud(0,0) and roots("Hidden") end
 function far() local x,y,z=CAM.at.X-HERO.X,CAM.at.Y-HERO.Y,CAM.at.Z-HERO.Z return math.sqrt(x*x+y*y+z*z) end
 boot() frames(2)
@@ -195,13 +203,13 @@ ok("  Reloaded (F6), it goes back too", L, "a and normal()")
 # the list of controls, and Esc
 L = world()
 L.execute("f7() frames(5)")
-ok("The list of controls appears at the start. The HUD stays hidden", L, "flying() and help()==16 and help('F7 / Esc')==1 and help('W A S D')==1 and help('Tab')==1")
+ok("The list of controls appears at the start. The HUD stays hidden", L, "flying() and help()==18 and help('F7 / Esc')==1 and help('W A S D')==1 and help('Tab')==1")
 L.execute("JUST={Tab=true} frame() a=help() frames(60) b=help()+0 c=flying() JUST={Tab=true} frame() frames(60)")
-ok("Tab removes everything, and shows it again", L, "a==0 and b==0 and c and help()==16 and flying()")
+ok("Tab removes everything, and shows it again", L, "a==0 and b==0 and c and help()==18 and flying()")
 L.execute("STICK={Gamepad_LeftY=0.1} MOUSE={0.1,0} frame() a=help('W A S D') STICK={Gamepad_LeftY=1} frame() STICK={} b=help('Left Stick') c=help('B / Hold Right Stick') frames(30) d=help('Left Stick') JUST={Gamepad_FaceButton_Top=true} frame() e=help() JUST={Gamepad_FaceButton_Top=true} frame() f=help('RT') MOUSE={5,0} frame()")
-ok("The list changes to the device used, but not for a slight movement. Y hides it too", L, "a==1 and b==1 and c==1 and d==1 and e==0 and f==1 and help('W A S D')==1 and help()==16 and flying()")
+ok("The list changes to the device used, but not for a slight movement. Y hides it too", L, "a==1 and b==1 and c==1 and d==1 and e==0 and f==1 and help('W A S D')==1 and help()==18 and flying()")
 L.execute("JUST={Tab=true} frame() f7() frames(10) a=normal() f7()")
-ok("Hidden at the end, it is shown again at the next start", L, "a and help()==16")
+ok("Hidden at the end, it is shown again at the next start", L, "a and help()==18")
 L.execute("JUST={Escape=true} KEYS={Escape=true} frames(20) a=flying() KEYS={} frame() b=CAM==nil frames(10)")
 ok("Esc ends it on release (the controls stay stopped while it is held)", L, "a and b and normal()")
 L.execute("PADKIND='E_GAMEPAD_PS5' JUST={Gamepad_RightThumbstick=true} KEYS={Gamepad_RightThumbstick=true} frames(50) KEYS={}")
@@ -215,7 +223,7 @@ L.execute("FAIL='GetChildAt' f7() frames(5) a=CAM~=nil and WIN.WB_MapUI_C_1<0.00
 ok("If the inside of the map window cannot be read, the whole window is hidden and shown again", L, "a and normal() and seen('WB_MapUI_C_1')=='Visible'")
 L = world()
 L.execute("a=FINDS f7() frames(5) JUST={Tab=true} frame() JUST={Tab=true} frame() f7() frames(10) f7() b=FINDS")
-ok("The fonts are looked up once, before the start", L, "a==1 and b==1 and help()==16")
+ok("The fonts are looked up once, before the start", L, "a==1 and b==1 and help()==18")
 L.execute("f7() frames(10) FONT_GONE=true f7() FONT_GONE=nil")
 ok("  They are looked up again if they are gone", L, "FINDS==2 and flying()")
 L.execute("f7() frames(10) TEXT='Menu' boot() frames(2) TEXT='日本語' GROUND=false f7()")
@@ -240,22 +248,50 @@ L = world()
 L.execute("FAIL='GetChildAt' f7() frames(5) FAIL=nil TABLE=40 boot() frames(200) VIS={}")
 ok("  Reloaded like that (F6), it goes back too", L, "normal()")
 
+# hiding the hero and the navigator
+L = world()
+L.execute("JUST={SpaceBar=true} frame() a=off() f7() frames(5) b=off() JUST={SpaceBar=true} frame() c=off() frames(60)")
+ok("Space hides the hero, what hangs on them, and the navigator, but only while it is open. Those that follow stay", L, "a=='pawn.Capsule' and b==a and c==ALONE and off()==ALONE and flying() and help('Space')==1")
+L.execute("JUST={SpaceBar=true} frame() frames(30)")
+ok("  Again, and they are back. What was hidden before stays hidden", L, "off()=='pawn.Capsule' and flying()")
+L.execute("JUST={Gamepad_Special_Left=true} KEYS={Gamepad_Special_Left=true} frame() KEYS={} a=off()==ALONE and help('View')==1 f7() frames(10) b=normal() f7() frames(5)")
+ok("  View on a gamepad does it too. The end shows them, and the next start too", L, "a and b and off()=='pawn.Capsule' and flying()")
+L.execute("JUST={SpaceBar=true} frame() PARTS.navi[2]='navi.Effect' OFF['pawn.Mesh']=nil frames(20) a=off() OFF['pawn.Mesh']=nil frame() b=off() f7() frames(10)")
+ok("  New parts, and those that the game shows again, are hidden too", L, "a=='navi.Effect '..ALONE and b==a and normal()")
+L.execute("f7() frames(5) NAVI=nil JUST={SpaceBar=true} frame() a=off() f7() frames(10) NAVI='navi'")
+ok("  It works without a navigator", L, "a=='pawn.Capsule pawn.Light pawn.Mesh sword.Blade' and normal()")
+L.execute("f7() frames(5) JUST={SpaceBar=true} frame() NAVI='second' PARTS.second={'second.Mesh'} GONE='^navi' frames(30) a=OFF['second.Mesh'] f7() frames(600) GONE=nil OFF['navi.Mesh'],OFF['navi.Effect']=nil,nil NAVI='navi'")
+ok("  If the navigator was replaced, the new one is hidden, and the old one holds nothing up", L, "a and normal()")
+for what, change, after in (("a battle", "BATTLE=true VIEW='battle'", "BATTLE=false VIEW='pawn' PAUSED=false"), ("a scene", "VIEW='scene' EVENT=true", "VIEW='pawn' EVENT=false"), ("a menu", "CAMP=true", "CAMP=false")):
+    L = world()
+    L.execute(f"f7() frames(5) JUST={{SpaceBar=true}} frame() a=off()==ALONE {change} frames(3) b=off() {after} frames(200)")
+    ok(f"  Ended by {what}, they are back at once", L, "a and b=='pawn.Capsule' and normal()")
+L = world()
+L.execute("f7() frames(5) JUST={SpaceBar=true} frame() a=#CAM.names TABLE=40 boot() frames(200) VIS={}")
+ok("  Reloaded (F6), they are back, and what was hidden before is not", L, "a==5 and normal()")
+L = world()
+L.execute("FAIL='K2_GetComponentsByClass' f7() frames(5) JUST={SpaceBar=true} frames(30) a=flying() and has('hero and navigator') FAIL=nil frames(20) b=off()==ALONE f7() frames(10)")
+ok("  If it does not work at once, it is tried again and the camera goes on", L, "a and b and normal()")
+L = world()
+L.execute("set('key','SpaceBar') JUST={SpaceBar=true} frame() frames(10) a=flying() and off()=='pawn.Capsule' and help('Esc')==1 JUST={SpaceBar=true} frame() b=off()==ALONE JUST={Escape=true} frame() frames(10)")
+ok("  With Space as the start key, it starts, then hides, and Esc ends it", L, "a and b and normal()")
+
 # buttons of other mods
 L = world()
 L.execute("tell(MOTIONS) frames(2) f7() frames(5)")
-ok("Other mods: the start is announced. Nothing is taken before it, and without other mods all is as before", L, "SENT[1]=='opened' and #SENT==1 and help()==16 and help('Change Motion')==0")
-L.execute("tell(MOTIONS) frames(2) a=help()==20 and help('Z / X')==1 and help('Change Motion')==1 and help('R')==1 tell({event='text',from='other',text='コンス 攻撃 3 / 12'}) frames(2)")
-ok("Other mods: registered buttons are added to the list, and one line of text appears", L, "a and help()==21 and help('コンス 攻撃 3 / 12')==1 and flying()")
+ok("Other mods: the start is announced. Nothing is taken before it, and without other mods all is as before", L, "SENT[1]=='opened' and #SENT==1 and help()==18 and help('Change Motion')==0")
+L.execute("tell(MOTIONS) frames(2) a=help()==22 and help('Z / X')==1 and help('Change Motion')==1 and help('R')==1 tell({event='text',from='other',text='コンス 攻撃 3 / 12'}) frames(2)")
+ok("Other mods: registered buttons are added to the list, and one line of text appears", L, "a and help()==23 and help('コンス 攻撃 3 / 12')==1 and flying()")
 L.execute("JUST={X=true} frame() JUST={R=true} frame() JUST={Gamepad_LeftShoulder=true} KEYS={Gamepad_LeftShoulder=true} frame() KEYS={} a=table.concat(SENT,',') b=help('LB / RB')==1 and help('A')==1")
 ok("Other mods: a press is sent to the mod that registered it. Gamepad names are shown too", L, "a=='opened,pressed other next,pressed other again,pressed other previous' and b")
 L.execute("JUST={Tab=true} frame() frames(30) a=help() JUST={X=true} frame() b=SENT[#SENT] c=help() JUST={Tab=true} frame() frames(2)")
-ok("Other mods: Tab hides the text too, and the buttons still work. Again, and all is shown", L, "a==0 and c==0 and b=='pressed other next' and help()==21")
+ok("Other mods: Tab hides the text too, and the buttons still work. Again, and all is shown", L, "a==0 and c==0 and b=='pressed other next' and help()==23")
 L.execute("tell({event='text',from='other',text=''}) frames(2) a=help() tell({event='actions',from='other',lines={MOTIONS.lines[2]}}) frames(2) b=help() tell({event='actions',from='other',lines={}}) frames(2)")
-ok("Other mods: text and buttons can be reduced", L, "a==20 and b==18 and help()==16")
+ok("Other mods: text and buttons can be reduced", L, "a==22 and b==20 and help()==18")
 L.execute("n=#SENT JUST={X=true} frame()")
 ok("Other mods: a key no longer registered sends nothing", L, "#SENT==n")
 L.execute("tell(MOTIONS) frames(2) f7() frames(10) a=normal() and SENT[#SENT]=='closed' f7() frames(5)")
-ok("Other mods: the end is announced and the buttons are forgotten", L, "a and SENT[#SENT]=='opened' and help()==16")
+ok("Other mods: the end is announced and the buttons are forgotten", L, "a and SENT[#SENT]=='opened' and help()==18")
 L.execute("""tell({event='actions',from='bad',lines={{text='Move',keys={{action='w',key='W'},{action='esc',key='Escape',pad='Gamepad_FaceButton_Right'}}},{text='Mine',keys={{action='w',key='W',pad='Gamepad_LeftShoulder'}}}}})
 tell(MOTIONS) for _,m in ipairs{1,'x',{event='actions'},{event='actions',from='z',lines=5},{event='actions',from='z',lines={1,{keys=1},{text='a',keys={1,{}}},{text=5,keys={{action='q',key='Y'}}}}},{event='text',from='z',text=5},{event='what',from='z'}} do tell(m) end tell(MOTIONS,'someone.else') frames(3)""")
 ok("Other mods: keys of the free camera or of another mod are refused, and wrong messages do not stop it", L, "flying() and help('Move')==1 and help('Mine')==0 and help('Z / X')==1 and #LOG<12 and SHOWN==nil and has('cannot have')")
@@ -373,12 +409,12 @@ ok("Nothing stays when there is no hero to control", L, "normal()")
 for title, mode in (("Enemies stopped", ""), ("Enemies not stopped", "set('stop',false) ")):
     # every single call to the game fails once: while opening, flying and closing
     L = world()
-    L.execute(mode + "COUNT=0 f7() tell(MOTIONS) KEYS={W=true} JUST={X=true} frames(3) KEYS={} f7() frames(5)")
+    L.execute(mode + "COUNT=0 f7() tell(MOTIONS) KEYS={W=true} JUST={X=true,SpaceBar=true} frames(3) KEYS={} f7() frames(5)")
     total = L.eval("COUNT")
     wrong = []
     for n in range(1, total + 1):
         L = world()
-        L.execute(mode + f"COUNT=0 FAIL={n} f7() tell(MOTIONS) KEYS={{W=true}} JUST={{X=true}} frames(3) KEYS={{}} f7() frames(5) FAIL=nil frames(400) if CAM then f7() frames(400) end")
+        L.execute(mode + f"COUNT=0 FAIL={n} f7() tell(MOTIONS) KEYS={{W=true}} JUST={{X=true,SpaceBar=true}} frames(3) KEYS={{}} f7() frames(5) FAIL=nil frames(400) if CAM then f7() frames(400) end")
         if not L.eval("normal()"):
             wrong.append((n, list(L.eval("LOG").values())))
     print("OK " if not wrong else "NG ", f"{title}: whichever of the {total} calls to the game fails, everything goes back", wrong[:3] or "")
@@ -389,7 +425,7 @@ for title, mode in (("Enemies stopped", ""), ("Enemies not stopped", "set('stop'
     wrong = []
     for name in names:
         L = world()
-        L.execute(mode + f"f7() frames(3) FAIL='{name}' KEYS={{W=true}} frames(60) f7() frames(30) FAIL=nil KEYS={{}} frames(600) if CAM then f7() frames(400) end")
+        L.execute(mode + f"f7() frames(3) JUST={{SpaceBar=true}} frame() FAIL='{name}' KEYS={{W=true}} frames(60) f7() frames(30) FAIL=nil KEYS={{}} frames(600) if CAM then f7() frames(400) end")
         if not L.eval("normal()"):
             wrong.append((name, L.eval("VIEW"), L.eval("PAUSED"), L.eval("TABLE"), L.eval("CURSOR"), L.eval("KEEP"), L.eval("CAM and CAM.id"), list(L.eval("LOG").values())[-3:]))
     print("OK " if not wrong else "NG ", f"{title}: with any of {len(names)} functions gone for about 2 seconds, everything goes back once it works")

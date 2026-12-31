@@ -28,7 +28,8 @@ function C.SetForceKeepMeshesVisible(_,v) KEEP=v end
 function C.BPI_CheckMapPause() return PAUSED end
 function C.BPI_IsEventPlay() return EVENT end
 function C.BPI_MapPause(_,a,b,c,d,e,f,g,h) assert(a==false and b==false and c==true and d==false and e==false and f==false and g==false and h==false) PAUSED=true end
-function C.BPI_MapStart() STARTS=STARTS+1 if STUCK>0 then STUCK=STUCK-1 else PAUSED=false end end
+function C.BPI_MapStart() STARTS=STARTS+1 if STUCK>0 then STUCK=STUCK-1 else PAUSED=false C.CheckShowButtonHelp("common") end end
+DRAWN=40 function C.CheckShowButtonHelp(o) assert(o=="common") DRAWN=TABLE end      -- the button help: how many buttons the game knew when it drew it
 function C.IsMovingOnGround(o) assert(o:find("PlayerMovement") or o:find(":part")) return GROUND end function C.StopMovementImmediately() end
 function C.GetComponentByClass(o,c) return o..(c:find("Camera") and ":lens" or ":part") end
 function C.SetFieldOfView(_,v) assert(v==55) end function C.SetConstraintAspectRatio(_,v) assert(v==true) end
@@ -111,7 +112,7 @@ function frame(s) if HOLD>0 then HOLD=HOLD-1 if HOLD==0 and not LOST then TABLE=
 function frames(n) for _=1,n do frame() end end
 function f7() local new=CAM==nil JUST={F7=true} frame() if new and CAM then for _=1,10 do if VIEW==PAWN and CAM then frame() end end end end    -- until it is open
 function has(t) for _,l in ipairs(LOG) do if l:find(t,1,true) then return true end end return false end
-function normal() return VIEW==PAWN and CAM==nil and not PAUSED and TABLE==40 and CURSOR==0 and not KEEP and not STOP and hud(1,0.8) and roots("Visible") and UI and help()==0 and off()=="pawn.Capsule" end
+function normal() return VIEW==PAWN and CAM==nil and not PAUSED and TABLE==40 and CURSOR==0 and not KEEP and not STOP and hud(1,0.8) and roots("Visible") and UI and help()==0 and DRAWN==40 and off()=="pawn.Capsule" end
 function flying() return CAM~=nil and VIEW==CAM.id and PAUSED and TABLE==0 and CURSOR==1 and KEEP and STOP and hud(0,0) and roots("Hidden") end
 function far() local x,y,z=CAM.at.X-HERO.X,CAM.at.Y-HERO.Y,CAM.at.Z-HERO.Z return math.sqrt(x*x+y*y+z*z) end
 boot() frames(2)
@@ -158,7 +159,7 @@ L.execute("a=CAM.pitch STICK={Gamepad_RightY=-1} frames(5) STICK={} b=CAM.pitch 
 ok("The right stick pushed up looks up, pulled down looks down", L, "b>a and CAM.pitch<b")
 L.execute("STICK={Gamepad_LeftY=1,Gamepad_LeftX=1,Gamepad_RightX=1} KEYS={RightMouseButton=true} most=0 for _=1,1200 do frame() most=math.max(most,far()) end STICK={} KEYS={}")
 ok("Flying around fast with a gamepad never goes beyond 30 m from the hero", L, "most<=3000.01 and most>2900")
-L.execute("f7()")
+L.execute("f7() frames(4)")
 ok("F7 again: the view goes back to the hero", L, "VIEW=='pawn' and CAM==nil and not PAUSED and CURSOR==0")
 L.execute("frames(10)")
 ok("The buttons work again", L, "normal()")
@@ -212,13 +213,13 @@ L.execute("STICK={Gamepad_LeftY=0.1} MOUSE={0.1,0} frame() a=help('W A S D') STI
 ok("The list changes to the device used, but not for a slight movement. Y hides it too", L, "a==1 and b==1 and c==1 and d==1 and e==0 and f==1 and help('W A S D')==1 and help()==16 and flying()")
 L.execute("JUST={Tab=true} frame() f7() frames(10) a=normal() f7()")
 ok("Hidden at the end, it is shown again at the next start", L, "a and help()==16")
-L.execute("JUST={Escape=true} KEYS={Escape=true} frames(20) a=flying() KEYS={} frame() b=CAM==nil frames(10)")
+L.execute("JUST={Escape=true} KEYS={Escape=true} frames(20) a=flying() KEYS={} frames(4) b=CAM==nil frames(10)")
 ok("Esc ends it on release (the controls stay stopped while it is held)", L, "a and b and normal()")
 L.execute("PADKIND='E_GAMEPAD_PS5' JUST={Gamepad_RightThumbstick=true} KEYS={Gamepad_RightThumbstick=true} frames(50) KEYS={}")
 ok("Started with a gamepad, it lists the gamepad. PlayStation names work too", L, "flying() and help('Circle / Hold Right Stick')==1 and help('Triangle')==1")
 for key, name in (("Tab", "Esc"), ("W", "Esc"), ("NumPadOne", "Num 1 / Esc"), ("G", "G / Esc")):
     L = world()
-    L.execute(f"set('key','{key}') JUST={{{key}=true}} frame() frames(10) a=flying() and help('{name}')==1 JUST={{{key}=true}} frame() b=CAM~=nil frames(10) JUST={{Escape=true}} frame() frames(10)")
+    L.execute(f"set('key','{key}') JUST={{{key}=true}} frame() frames(10) a=flying() and help('{name}')==1 JUST={{{key}=true}} frames(4) b=CAM~=nil frames(10) JUST={{Escape=true}} frame() frames(10)")
     ok(f"Start key {key}: " + ("it only starts, and Esc ends it" if name == "Esc" else "its name is in the list, and the same key ends it"), L, "a and normal() and b==" + ("true" if name == "Esc" else "false"))
 L = world()
 L.execute("FAIL='GetChildAt' f7() frames(5) a=CAM~=nil and WIN.WB_MapUI_C_1<0.002 and seen('WB_MapUI_C_1')=='Hidden' FAIL=nil f7() frames(10)")
@@ -316,9 +317,9 @@ hold(R3,20) up(R3) frames(60)""")
 ok("A short press of the right stick does not start it", L, "normal() and not SHOWN")
 L.execute("hold(R3,45) a=flying() frames(200) b=flying() up(R3) frames(60)")
 ok("Holding the right stick starts it, and neither holding on nor letting go ends it", L, "a and b and flying()")
-L.execute("hold(R3,20) up(R3) frames(30) a=flying() hold(R3,33) b=CAM==nil frames(120) up(R3) frames(30)")
+L.execute("hold(R3,20) up(R3) frames(30) a=flying() hold(R3,36) b=CAM==nil frames(120) up(R3) frames(30)")
 ok("A short press does not end it, holding again does. Holding on does not start it again", L, "a and b and normal()")
-L.execute("hold(R3,45) up(R3) hold(B,30) a=flying() up(B) b=CAM==nil frames(10)")
+L.execute("hold(R3,45) up(R3) hold(B,30) a=flying() up(B) frames(4) b=CAM==nil frames(10)")
 ok("B ends it on release (the controls stay stopped while it is held)", L, "a and b and normal()")
 L.execute("hold(B,5) hold(R3,45) up(B) frames(10)")
 ok("A B held since before the start does not end it", L, "flying()")
@@ -399,6 +400,21 @@ L.execute("f7() frames(20) a=CAM==nil f7() chosen() frames(20)")
 ok("The key, which the menu tells too, starts it only once", L, "a and CAM~=nil")
 L.execute("f7() chosen() frames(60)")
 ok("And ends it only once", L, "normal()")
+L = world()
+L.execute("f7() frames(5) f7() n=0 wrong=false while CAM and n<100 do if VIEW~=CAM.id or not PAUSED or not STOP then wrong=true end frame() n=n+1 end")
+ok("Ended with a key: the camera stays until the buttons are back, then all goes back in one frame, with the right button help", L, "not wrong and n<=4 and DRAWN==40 and STARTS==1 and normal()")
+L = world()
+L.execute("f7() frames(5) CAMP=true frames(1) a=DRAWN CAMP=false frames(10)")
+ok("Ended at once: the button help is drawn again when the buttons are back", L, "a==0 and normal()")
+L = world()
+L.execute("set('stop',false) f7() frames(5) DRAWN=0 CAMP=true frame() CAMP=false frames(10)")
+ok("  Also when the enemies were not stopped", L, "normal()")
+L = world()
+L.execute("f7() frames(5) f7() a=CAM~=nil VIEW='scene' EVENT=true frames(20)")
+ok("A scene that begins in between is left alone", L, "a and CAM==nil and VIEW=='scene' and TABLE==40 and STARTS==0")
+L = world()
+L.execute("f7() frames(5) LOST=true f7() frames(200)")
+ok("If the buttons do not come back by themselves, it ends all the same", L, "normal() and RELOADS==1")
 L = world()
 L.execute("f7() frames(5) STUCK=2 f7() frames(600)")
 ok("Enemies that do not move again are started again", L, "normal() and STARTS==3")

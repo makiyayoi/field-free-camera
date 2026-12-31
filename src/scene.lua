@@ -265,13 +265,22 @@ local function undo(what, action)
     if not try(what, action) then left.undo[#left.undo + 1] = { what, action, tries = 0 } end
 end
 
+-- The game draws the button help at the bottom of the screen while the map starts, with the table of the buttons as it is then.
+-- If that is still empty, every button is wrong there until the game draws it again. So the table goes back first, while the
+-- free camera is still open, and buttons_back() tells when it is there (a few frames later).
+function scene.give_buttons()
+    if buttons and buttons.mark and try("buttons", buttons.mark.remove, buttons.mark) then buttons.mark = nil end
+end
+function scene.buttons_back() return not buttons or (rows() or 0) >= (buttons.size or 1) end
+
 -- Puts everything back. gone: the map this belonged to is no longer there (loading), so only what is not part of it.
 function scene.restore(player, pawn, gone)
-    local mine, tag, empty, size = camera, mark, buttons and buttons.mark, buttons and buttons.size
+    local mine, tag, empty, size = camera, mark, buttons and buttons.mark, buttons and (buttons.size or 1)
     local had = { kept = kept, paused = paused, cursor = cursor, bare = bare }
     local windows_before, whose = hud, stopped
     camera, mark, buttons, cursor, kept, paused, hud, stopped, bare = nil, nil, nil, false, false, false, {}, nil, false
     left = { player = player, pawn = pawn, undo = {}, time = 0, tries = 0, age = 0, wait = 0, size = size }
+    left.help = not gone and size ~= nil and (rows() or 0) < size       -- ended at once (a menu, an error and so on): the button help may be drawn with the empty table
     if not gone then
         local shown = true
         if mine then
@@ -339,6 +348,11 @@ function scene.check(seconds)
             reload_buttons("they did not come back")
             if (rows() or 0) > 0 then left.size = nil end
         end
+    end
+    if left.help and not left.size then
+        left.help = nil
+        -- the game's own: draws it only if the options say so. If the map is still stopped, starting it draws it
+        undo("button help", function() if scene.quiet() and not map_paused() then call(map(), "CheckShowButtonHelp") end end)
     end
     if left.map then
         local player = world.GetPlayerController(0)

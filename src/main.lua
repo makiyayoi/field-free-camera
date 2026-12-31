@@ -21,7 +21,7 @@ local PLAIN = { key = true, ["the map is stopped"] = true, ["left the field"] = 
 local STEPS = { { help = true, hide = {} }, { hide = {} }, { hide = { hero = true, navigator = true } }, { hide = { hero = true } }, { hide = { navigator = true } } }
 local WITHOUT_NAVIGATOR = 3
 
-local open                          -- { opening = seconds since F7, until the camera is there }, then { player, pawn, home = where the hero stands, at, yaw, pitch, speed, trace, step = which of STEPS, pad = whether a gamepad was used last }
+local open                          -- { opening = seconds since F7, until the camera is there }, then { player, pawn, home = where the hero stands, at, yaw, pitch, speed, trace, closing = seconds since the key to end it, step = which of STEPS, pad = whether a gamepad was used last }
 local errors, rest = 0, 0           -- unexpected failures, and seconds until the next try after one
 local started, ready = false, false
 local asked                         -- chosen in the radial menu: { pad = with a gamepad }, or nil
@@ -102,6 +102,16 @@ local function fly(player, seconds)
     scene.place(open.at, open.yaw, open.pitch)
 end
 
+-- Ended with a key: stands still until the buttons are back, and only then goes back to the hero (see scene.give_buttons).
+local function finish_closing(player, seconds)
+    local why = scene.lost(player, open.pawn)
+    if why then close(why); return end
+    open.closing = open.closing + seconds
+    if scene.buttons_back() or open.closing >= 0.5 then close("key"); return end
+    scene.stop_controls(player)
+    scene.keep_people()
+end
+
 local function step(player, seconds)
     if not started then
         local pawn = call(player, "K2_GetPawn")
@@ -116,7 +126,9 @@ local function step(player, seconds)
     if open then
         if player ~= open.player then close("other controls"); return end
         if open.opening then finish_opening(player, seconds)
-        elseif not input.uses(settings.key) and key or held or input.backed(player) then close("key") else fly(player, seconds) end
+        elseif open.closing then finish_closing(player, seconds)
+        elseif not input.uses(settings.key) and key or held or input.backed(player) then open.closing = 0; scene.give_buttons()
+        else fly(player, seconds) end
         return
     end
     if rest > 0 then rest = rest - seconds; return end

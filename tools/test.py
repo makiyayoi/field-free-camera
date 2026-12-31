@@ -82,7 +82,7 @@ smtvv={common={GetMapCommon=function() touch("GetMapCommon") return "common" end
  external_reference={BPL_IsBattleExcuting=function() touch("battle") return BATTLE end},camp={IsCampOpen=function() touch("camp") return CAMP end},
  key_config={LoadActionAxisMapping=function() touch("LoadActionAxisMapping") RELOADS=RELOADS+1 TABLE=40 HOLD=0 end},
  show_mouse_cursor={PushShowMouseCursor=function(_,v) touch("push") assert(v==false) CURSOR=CURSOR+1 end,PopShowMouseCursor=function() touch("pop") CURSOR=math.max(0,CURSOR-1) end}}
-unreal={gameplay_statics={GetPlayerController=function() return PLAYER end,GetPlayerCameraManager=function() touch("manager") return "manager" end,
+LANGUAGE="ja" unreal={internationalization={GetCurrentLanguage=function() touch("language") return LANGUAGE end},gameplay_statics={GetPlayerController=function() return PLAYER end,GetPlayerCameraManager=function() touch("manager") return "manager" end,
   IsGamePaused=function() touch("IsGamePaused") return ENGINE end,GetAllActorsWithTag=function() return CAM and CAM.tag and {CAM.id} or {} end,
   BeginDeferredActorSpawnFromClass=function(c,p) touch("spawn") assert(c=="/Script/Engine.CameraActor") N=N+1 CAM={id="camera"..N,age=0,at=V(p.Translation)} return CAM.id end,FinishSpawningActor=function() touch("finish") end},
  system={GetPathName=function(o) touch("GetPathName") return "/Game/M.M:PersistentLevel."..o end,IsValid=function(o) touch("IsValid") return o=="font" and not FONT_GONE end,SphereTraceSingle=function(a,b,r) touch("trace") if not WALL then return false,nil end      -- a wall: X = WALL, reached from the smaller side
@@ -400,6 +400,13 @@ L.execute("f7() frames(20) a=CAM==nil f7() chosen() frames(20)")
 ok("The key, which the menu tells too, starts it only once", L, "a and CAM~=nil")
 L.execute("f7() chosen() frames(60)")
 ok("And ends it only once", L, "normal()")
+for code, text in (("ko", "한국어"), ("zh-Hans", "简体"), ("zh-Hant", "繁體"), ("en", "日本語")):
+    L = world()
+    L.execute(f"LANGUAGE='{code}' TEXT='{text}' boot() frames(2) GROUND=false f7()")
+    ok(f"In a game in {code} the reason is in English, whatever texts are on the screen", L, "SHOWN=='Free camera not started: not on the ground'")
+L = world()
+L.execute("LANGUAGE='ja-JP' GROUND=false f7()")
+ok("  In a Japanese one it is in Japanese", L, "SHOWN and SHOWN:find('地面に立っているとき')")
 L = world()
 L.execute("f7() frames(5) f7() n=0 wrong=false while CAM and n<100 do if VIEW~=CAM.id or not PAUSED or not STOP then wrong=true end frame() n=n+1 end")
 ok("Ended with a key: the camera stays until the buttons are back, then all goes back in one frame, with the right button help", L, "not wrong and n<=4 and DRAWN==40 and STARTS==1 and normal()")

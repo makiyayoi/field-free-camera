@@ -15,9 +15,16 @@ local JAPANESE = {
     ["the map runs again"] = "マップが動き出しました", ["other controls"] = "操作する相手が変わりました",
 }
 
+-- By the language of the game, not by the font: Korean and Chinese texts have one that would do, too.
+local function japanese()
+    local ok, code = pcall(unreal.internationalization.GetCurrentLanguage)
+    return ok and tostring(code):find("^ja") ~= nil
+end
+
 local widget, left
 
--- A font of the game that has Japanese, borrowed from a Japanese text on the screen. nil if there is none, then the text is English.
+-- A font of the game that has more than Latin letters, borrowed from a Japanese, Korean or Chinese text on the screen. nil if there is none,
+-- then the text is English. The names of demons in the texts of other mods need it as well.
 -- Looking for it takes about 0.05 seconds, so it is kept.
 local kept                          -- { object, face }, or false if there was none
 local function find_font()
@@ -64,9 +71,9 @@ function notice.show(start, why)
         if widget then return end
         local object, face = notice.font()
         local set = { ["Font.Size"] = 22, ColorAndOpacity = { SpecifiedColor = { R = 1, G = 0.7, B = 0.1, A = 1 } } }
-        if object then
+        if object then set["Font.FontObject"], set["Font.TypefaceFontName"] = object, face end
+        if object and japanese() then
             set.Text = (start and "フリーカメラを始められません: " or "フリーカメラを終わりました: ") .. (JAPANESE[why] or why)
-            set["Font.FontObject"], set["Font.TypefaceFontName"] = object, face
         else
             set.Text = (start and "Free camera not started: " or "Free camera ended: ") .. why
         end
